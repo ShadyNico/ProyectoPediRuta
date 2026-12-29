@@ -18,7 +18,7 @@ class AsignacionPorZonaYCercaniaTest {
     }
 
     private static EstrategiaAsignacion.Candidato candidato(Camion c, long entregas, Double km) {
-        return new EstrategiaAsignacion.Candidato(c, entregas, km);
+        return new EstrategiaAsignacion.Candidato(c, entregas, km, null);
     }
 
     @Test

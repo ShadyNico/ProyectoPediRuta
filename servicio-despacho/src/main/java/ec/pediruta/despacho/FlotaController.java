@@ -2,6 +2,7 @@ package ec.pediruta.despacho;
 
 import ec.pediruta.comun.Auditoria;
 import ec.pediruta.comun.ReintentoOptimista;
+import ec.pediruta.rutas.RutaService;
 import ec.pediruta.seguridad.Sesion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -52,6 +53,13 @@ public class FlotaController {
         return despacho.activoDe(placa.trim().toUpperCase())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.noContent().build());
+    }
+
+    /** El camino por las calles hasta el cliente (Sprint 6). */
+    @GetMapping("/{placa}/ruta")
+    public RutaService.Ruta ruta(@PathVariable String placa) {
+        Sesion.exigirCamionPropio(placa);
+        return despacho.rutaDe(placa.trim().toUpperCase());
     }
 
     public record Turno(@NotNull Boolean enTurno) {

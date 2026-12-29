@@ -16,6 +16,7 @@ set "R_PED=-"
 set "R_DES=-"
 set "R_NOT=-"
 set "R_NPM=-"
+set "R_EXP=-"
 set "R_SEG=-"
 set "R_SRV=-"
 
@@ -58,6 +59,11 @@ echo    resultado: %R_NPM%
 
 if not "%R_PED%%R_DES%%R_NOT%"=="000" goto final
 
+echo == 2b/5 Experimento de rutas: 1000 viajes ==
+java -cp servicio-despacho\target\classes ec.pediruta.rutas.ExperimentoRutas 1000 "%RES%\experimento" > "%RES%\2b-experimento.txt" 2>&1
+set "R_EXP=%errorlevel%"
+echo    resultado: %R_EXP% (0 = las tres rutas coinciden siempre)
+
 echo == 3/5 Docker ==
 call scripts\preparar-docker.cmd > "%RES%\3-docker.txt" 2>&1
 if errorlevel 1 (
@@ -96,8 +102,8 @@ echo Apagando los servicios de prueba...
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r ":808[012] " ^| findstr "LISTENING"') do taskkill /F /PID %%p >nul 2>&1
 
 :final
-echo FIN pedidos=%R_PED% despacho=%R_DES% notificaciones=%R_NOT% npm=%R_NPM% seguridad=%R_SEG% servicios=%R_SRV% %date% %time% > "%RES%\estado.txt"
+echo FIN pedidos=%R_PED% despacho=%R_DES% notificaciones=%R_NOT% npm=%R_NPM% experimento=%R_EXP% seguridad=%R_SEG% servicios=%R_SRV% %date% %time% > "%RES%\estado.txt"
 echo.
-echo  Pedidos %R_PED%  Despacho %R_DES%  Notificaciones %R_NOT%  Frontend %R_NPM%  Seguridad %R_SEG%  Servicios %R_SRV%
+echo  Pedidos %R_PED%  Despacho %R_DES%  Notificaciones %R_NOT%  Frontend %R_NPM%  Experimento %R_EXP%  Seguridad %R_SEG%  Servicios %R_SRV%
 echo  (0 = todo bien). Detalle en la carpeta pruebas-resultados
 timeout /t 20

@@ -4,6 +4,7 @@ import ec.pediruta.mensajeria.BandejaSalida;
 import ec.pediruta.remoto.PedidoRemoto;
 import ec.pediruta.remoto.PedidosRpc;
 import ec.pediruta.remoto.ServicioNoDisponibleException;
+import ec.pediruta.rutas.RutaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +37,7 @@ class DespachoServiceTest {
     private final PedidosRpc rpc = mock(PedidosRpc.class);
     private final BandejaSalida bandeja = mock(BandejaSalida.class);
     private final DespachoService servicio = new DespachoService(camiones, despachos, pedidos,
-            new AsignacionPorZonaYCercania(), rpc, bandeja);
+            new AsignacionPorTiempoDeRuta(), rpc, bandeja, mock(RutaService.class));
 
     private final Camion ana = new Camion("PBC-5678", "Ana", null, "Centro", new BigDecimal("1200"), true);
 

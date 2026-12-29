@@ -50,6 +50,11 @@ export const api = {
   cambiarEstado: (id, estado) =>
     pedir(`/api/pedidos/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
 
+  // Sprint 6: rutas por las calles reales
+  rutaDe: (placa) => pedir(`/api/camiones/${encodeURIComponent(placa)}/ruta`),
+  compararRutas: (d, h) =>
+    pedir(`/api/rutas/comparar?desdeLat=${d.lat}&desdeLon=${d.lon}&hastaLat=${h.lat}&hastaLon=${h.lon}`),
+
   // Sprint 5: avisos (servicio de Notificaciones)
   notificaciones: () => pedir('/api/notificaciones'),
   marcarLeidas: () => pedir('/api/notificaciones/leidas', { method: 'POST' }),
@@ -71,6 +76,10 @@ export const api = {
 }
 
 export const dinero = (n) => `$ ${Number(n).toFixed(2).replace('.', ',')}`
+
+export const duracion = (segundos) => `${Math.max(1, Math.round(segundos / 60))} min`
+
+export const kilometros = (metros) => `${(metros / 1000).toFixed(1).replace('.', ',')} km`
 
 export const hora = (fechaIso) =>
   new Date(fechaIso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })

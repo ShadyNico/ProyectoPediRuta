@@ -3,7 +3,7 @@
 Sistema distribuido de pedidos y despachos en tiempo real para una distribuidora de Santo Domingo, Ecuador.
 Proyecto de **Aplicaciones Distribuidas** – ESPE Santo Domingo.
 
-Estado: **Sprint 5** (servicios con RabbitMQ y RPC). Sprints 0 a 5 hechos. Usuarios de prueba en `docs/sprint4.md`.
+Estado: **Sprint 6** (rutas con Dijkstra, A* y A* mejorado). Sprints 0 a 6 hechos. Usuarios de prueba en `docs/sprint4.md`.
 
 | Sprint | Contenido | Estado |
 |---|---|---|
@@ -13,6 +13,7 @@ Estado: **Sprint 5** (servicios con RabbitMQ y RPC). Sprints 0 a 5 hechos. Usuar
 | 3 | Despacho: zonas con PostGIS, asignación de chofer y camión | ✅ · `docs/sprint3.md` |
 | 4 | Seguridad (JWT y roles), logs con traza y manejo de errores | ✅ · `docs/sprint4.md` |
 | 5 | Tres servicios con RabbitMQ y RPC (OpenFeign) | ✅ · `docs/sprint5.md` |
+| 6 | Rutas: Dijkstra, A* y A* mejorado (investigación) | ✅ · `docs/sprint6.md` |
 
 ## Estructura
 
@@ -140,3 +141,7 @@ Doble clic en `probar.cmd` (todas las pruebas) o en `iniciar.cmd` (abrir el sist
 ## Sprint 5: cómo probarlo
 
 `iniciar.cmd` arranca los tres servicios; `probar.cmd` corre todas las pruebas. Explicación en `docs/sprint5.md`.
+
+## Sprint 6: cómo probarlo
+
+Entra como `admin` y abre la pestaña **Rutas**. El experimento se repite con `experimento-rutas.cmd`. Explicación y resultados en `docs/sprint6.md`.

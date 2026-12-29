@@ -6,6 +6,7 @@ import Mapa from './componentes/Mapa.jsx'
 import VistaCliente from './componentes/VistaCliente.jsx'
 import VistaBodega from './componentes/VistaBodega.jsx'
 import VistaChofer from './componentes/VistaChofer.jsx'
+import VistaRutas from './componentes/VistaRutas.jsx'
 import { guardarLocal, leerLocal } from './api.js'
 import { alCambiarSesion, cerrarSesion, NOMBRE_ROL, sesionActual } from './sesion.js'
 import { desconectar } from './tiemporeal.js'
@@ -17,6 +18,7 @@ const VISTAS = [
   { id: 'bodega', nombre: 'Bodega', roles: ['BODEGA', 'ADMIN'] },
   { id: 'chofer', nombre: 'Chofer', roles: ['CHOFER', 'ADMIN'] },
   { id: 'mapa', nombre: 'Mapa', roles: ['BODEGA', 'ADMIN'] },
+  { id: 'rutas', nombre: 'Rutas', roles: ['ADMIN'] },
 ]
 
 export default function App() {
@@ -98,6 +100,7 @@ function Principal({ sesion }) {
         {vista === 'bodega' && <VistaBodega />}
         {vista === 'chofer' && <VistaChofer />}
         {vista === 'mapa' && <Mapa />}
+        {vista === 'rutas' && <VistaRutas />}
       </main>
     </div>
   )

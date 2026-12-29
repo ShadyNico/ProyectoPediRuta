@@ -64,7 +64,9 @@ public class ConfiguracionSeguridad {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/camiones").hasAnyRole("BODEGA", "ADMIN", "CHOFER")
-                        .requestMatchers("/api/camiones/*/turno", "/api/camiones/*/despacho").hasAnyRole("CHOFER", "ADMIN")
+                        .requestMatchers("/api/camiones/*/turno", "/api/camiones/*/despacho",
+                                "/api/camiones/*/ruta").hasAnyRole("CHOFER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/rutas/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/despachos").hasAnyRole("BODEGA", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/despachos/*/*").hasAnyRole("CHOFER", "ADMIN")
                         .anyRequest().denyAll())

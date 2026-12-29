@@ -686,3 +686,37 @@ hr { width: 100%; border: none; border-top: 1px solid var(--borde); margin: 4px 
 .aviso-item span { color: var(--texto-suave); font-size: 12px; }
 .aviso-item p { margin: 2px 0 0; color: var(--texto-suave); }
 .aviso-nuevo { background: var(--primario-claro); }
+
+/* ---------- Sprint 6: rutas ---------- */
+.ruta-chofer { display: flex; flex-direction: column; gap: 6px; }
+.ruta-chofer .mini-mapa { height: 240px; }
+.vista-rutas { display: flex; height: 100%; }
+.mapa-rutas { position: relative; flex: 1; min-width: 0; min-height: 320px; }
+.algoritmo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.algoritmo:hover { border-color: var(--primario); }
+.algoritmo-activo { border-color: var(--primario); background: var(--primario-claro); }
+.algoritmo-nombre { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.algoritmo-nombre > span:last-child { margin-left: auto; color: var(--texto-suave); font-size: 13px; }
+.algoritmo-barra { height: 8px; border-radius: 4px; background: var(--borde); overflow: hidden; }
+.algoritmo-barra > span { display: block; height: 100%; border-radius: 4px; }
+.algoritmo-datos { display: flex; justify-content: space-between; gap: 8px; color: var(--texto-suave); }
+
+@media (max-width: 860px) {
+  .vista-rutas { flex-direction: column; overflow-y: auto; }
+  .mapa-rutas { flex: none; height: 55vh; }
+  .vista-rutas .panel-lateral { width: 100%; border-left: none; }
+}

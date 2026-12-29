@@ -5,6 +5,8 @@ import java.io.PrintWriter;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,8 +36,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *     --intervalo=1000   (ms entre posiciones)
  *     --rapidez=5        (cuantas veces mas rapido que la realidad se mueven en el mapa)
  *
- * Nota: las rutas son puntos aproximados unidos en linea recta. En el Sprint 6
- * se reemplazan por rutas reales calculadas sobre las calles (A* / GraphHopper).
+ * Desde el Sprint 6 los camiones siguen calles reales: los recorridos se calcularon con el
+ * A* mejorado y estan en simulador/recorridos.txt. Sin ese archivo se usan lineas rectas.
  */
 public class SimuladorGps {
 
@@ -73,9 +75,10 @@ public class SimuladorGps {
                 host, puerto, camiones, intervalo);
         System.out.println("Ctrl + C para detener.");
 
+        List<List<Punto>> recorridos = recorridos();
         for (int i = 0; i < camiones; i++) {
             String placa = i < PLACAS.length ? PLACAS[i] : String.format("SIM-%03d", i + 1);
-            List<Punto> recorrido = idaYVuelta(RUTAS.get(i % RUTAS.size()));
+            List<Punto> recorrido = recorridos.get(i % recorridos.size());
             double velocidadKmh = 30 + (i * 7) % 20;           // entre 30 y 49 km/h
             int inicio = (i / RUTAS.size()) * 7;                // reparte camiones de la misma ruta
             Thread.ofVirtual().name("camion-" + placa)
@@ -135,6 +138,28 @@ public class SimuladorGps {
                 return;
             }
         }
+    }
+
+    /** Vueltas completas por calles reales (ya incluyen el regreso, que respeta los sentidos unicos). */
+    static List<List<Punto>> recorridos() {
+        Path archivo = Path.of("simulador", "recorridos.txt");
+        List<List<Punto>> lista = new ArrayList<>();
+        try {
+            for (String linea : Files.readAllLines(archivo)) {
+                if (linea.isBlank() || linea.startsWith("#")) {
+                    continue;
+                }
+                List<Punto> puntos = new ArrayList<>();
+                for (String p : linea.trim().split(" ")) {
+                    String[] c = p.split(",");
+                    puntos.add(new Punto(Double.parseDouble(c[0]), Double.parseDouble(c[1])));
+                }
+                lista.add(puntos);
+            }
+        } catch (IOException e) {
+            System.out.println("No se encontro " + archivo + ": se usan recorridos en linea recta");
+        }
+        return lista.isEmpty() ? RUTAS.stream().map(SimuladorGps::idaYVuelta).toList() : lista;
     }
 
     static List<Punto> idaYVuelta(List<Punto> ruta) {

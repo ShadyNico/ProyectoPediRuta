@@ -6,6 +6,8 @@ import ec.pediruta.mensajeria.DespachoMensaje;
 import ec.pediruta.remoto.ClientePedidos;
 import ec.pediruta.remoto.PedidoRemoto;
 import ec.pediruta.remoto.PedidosRpc;
+import ec.pediruta.rutas.RutaNoDisponibleException;
+import ec.pediruta.rutas.RutaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,9 @@ public class DespachoService {
     /** Tiempo durante el cual no se vuelve a ofrecer el pedido al camión que lo rechazó. */
     static final Duration NO_REPETIR_OFERTA = Duration.ofMinutes(5);
 
+    private static final double BODEGA_LAT = -0.2560;
+    private static final double BODEGA_LON = -79.1680;
+
     private static final List<EstadoDespacho> ACTIVOS = List.of(EstadoDespacho.OFRECIDO, EstadoDespacho.ACEPTADO);
     private static final List<EstadoDespacho> NO_RESPONDIDOS = List.of(EstadoDespacho.RECHAZADO, EstadoDespacho.EXPIRADO);
     private static final List<EstadoReparto> EN_ESPERA = List.of(EstadoReparto.POR_ASIGNAR, EstadoReparto.SIN_CHOFER);
@@ -48,15 +53,18 @@ public class DespachoService {
     private final EstrategiaAsignacion estrategia;
     private final PedidosRpc rpc;
     private final BandejaSalida bandeja;
+    private final RutaService rutas;
 
     public DespachoService(CamionRepository camiones, DespachoRepository despachos, PedidoRepartoRepository pedidos,
-                           EstrategiaAsignacion estrategia, PedidosRpc rpc, BandejaSalida bandeja) {
+                           EstrategiaAsignacion estrategia, PedidosRpc rpc, BandejaSalida bandeja,
+                           RutaService rutas) {
         this.camiones = camiones;
         this.despachos = despachos;
         this.pedidos = pedidos;
         this.estrategia = estrategia;
         this.rpc = rpc;
         this.bandeja = bandeja;
+        this.rutas = rutas;
     }
 
     // ------------------------------------------------------------------ pedidos que llegan
@@ -128,7 +136,8 @@ public class DespachoService {
         Map<String, ClientePedidos.PosicionRemota> posiciones = libres.size() > 1 ? rpc.posiciones() : Map.of();
         List<EstrategiaAsignacion.Candidato> candidatos = libres.stream()
                 .map(c -> new EstrategiaAsignacion.Candidato(c, entregasHoy(c),
-                        distanciaKm(posiciones.get(c.getPlaca()), pedido)))
+                        distanciaKm(posiciones.get(c.getPlaca()), pedido),
+                        minutosRuta(posiciones.get(c.getPlaca()), pedido)))
                 .toList();
 
         Optional<Camion> elegido = estrategia.elegir(
@@ -257,6 +266,20 @@ public class DespachoService {
         return despachos.findFirstByCamionPlacaAndEstadoInOrderByIdDesc(placa, ACTIVOS).map(DespachoDto::de);
     }
 
+    /** El camino del camión al cliente de su oferta o entrega actual. Sin GPS, sale de la bodega. */
+    @Transactional(readOnly = true)
+    public RutaService.Ruta rutaDe(String placa) {
+        DespachoDto actual = activoDe(placa)
+                .orElseThrow(() -> new DespachoInvalidoException("No tienes un pedido activo"));
+        if (actual.lat() == null || actual.lon() == null) {
+            throw new RutaNoDisponibleException("Este pedido no tiene ubicación en el mapa");
+        }
+        ClientePedidos.PosicionRemota camion = rpc.posiciones().get(placa);
+        return camion == null
+                ? rutas.ruta(BODEGA_LAT, BODEGA_LON, actual.lat(), actual.lon())
+                : rutas.ruta(camion.lat(), camion.lon(), actual.lat(), actual.lon());
+    }
+
     @Transactional(readOnly = true)
     public List<DespachoDto> activos() {
         return despachos.findByEstadoInOrderByIdDesc(ACTIVOS).stream().map(DespachoDto::de).toList();
@@ -282,6 +305,18 @@ public class DespachoService {
     private long entregasHoy(Camion camion) {
         OffsetDateTime inicioDelDia = OffsetDateTime.now().truncatedTo(ChronoUnit.DAYS);
         return despachos.countByCamionIdAndEstadoAndEntregadoEnAfter(camion.getId(), EstadoDespacho.ENTREGADO, inicioDelDia);
+    }
+
+    /** Tiempo por las calles, con A* mejorado; null si no hay GPS o el punto está fuera del mapa. */
+    private Double minutosRuta(ClientePedidos.PosicionRemota posicion, PedidoReparto pedido) {
+        if (posicion == null || pedido.getLat() == null || pedido.getLon() == null) {
+            return null;
+        }
+        try {
+            return rutas.ruta(posicion.lat(), posicion.lon(), pedido.getLat(), pedido.getLon()).segundos() / 60;
+        } catch (RutaNoDisponibleException e) {
+            return null;
+        }
     }
 
     private static Double distanciaKm(ClientePedidos.PosicionRemota posicion, PedidoReparto pedido) {

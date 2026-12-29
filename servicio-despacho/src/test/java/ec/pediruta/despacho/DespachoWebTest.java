@@ -110,6 +110,7 @@ class DespachoWebTest {
     void elTurnoYLaOfertaSonSoloDelPropioCamion() throws Exception {
         mvc.perform(json(con(put("/api/camiones/PBA-1234/turno"), ana), "{\"enTurno\":true}"))
                 .andExpect(status().isForbidden());
+        mvc.perform(con(get("/api/camiones/PBA-1234/ruta"), ana)).andExpect(status().isForbidden());
         mvc.perform(con(get("/api/camiones/PBA-1234/despacho"), ana))
                 .andExpect(status().isForbidden());
         mvc.perform(con(get("/api/camiones/PBC-5678/despacho"), ana))

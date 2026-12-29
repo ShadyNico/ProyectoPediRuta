@@ -26,7 +26,8 @@ public interface EstrategiaAsignacion {
     /**
      * @param entregasHoy  pedidos que ya entregó hoy (para repartir el trabajo)
      * @param distanciaKm  distancia en línea recta al cliente, si se conoce la posición GPS
+     * @param minutosRuta  tiempo de viaje por las calles reales, si se pudo calcular (Sprint 6)
      */
-    record Candidato(Camion camion, long entregasHoy, Double distanciaKm) {
+    record Candidato(Camion camion, long entregasHoy, Double distanciaKm, Double minutosRuta) {
     }
 }

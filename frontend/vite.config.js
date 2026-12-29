@@ -13,6 +13,7 @@ export default defineConfig({
       '/api/camiones/posiciones': 'http://localhost:8080',
       '/api/camiones/metricas': 'http://localhost:8080',
       '/api/camiones': 'http://localhost:8081',
+      '/api/rutas': 'http://localhost:8081',
       '/api/despachos': 'http://localhost:8081',
       '/api/notificaciones': 'http://localhost:8082',
       '/api': 'http://localhost:8080',

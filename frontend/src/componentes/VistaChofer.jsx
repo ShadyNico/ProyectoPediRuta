@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { enviar, useAlRecibir, useEventos } from '../tiemporeal.js'
 import { api, dinero, guardarLocal, leerLocal } from '../api.js'
 import { sesionActual } from '../sesion.js'
+import MapaRuta from './MapaRuta.jsx'
 
 // Vista del chofer (pensada para el celular):
 // - Sprint 2: comparte su ubicación GPS por WebSocket.
@@ -149,6 +150,7 @@ function PedidoActual({ despacho, camion, ocupado, accion, placa }) {
     )
   }
 
+  const conUbicacion = despacho.lat != null && despacho.lon != null
   const detalle = (
     <>
       <div className="fila-total">
@@ -169,7 +171,7 @@ function PedidoActual({ despacho, camion, ocupado, accion, placa }) {
       </ul>
       <div className="fila-total">
         <span>
-          {Number(despacho.pesoKg)} kg · {despacho.items.length} productos
+          {Number(despacho.pesoKg)} kg · {despacho.items.length} {despacho.items.length === 1 ? 'producto' : 'productos'}
         </span>
         <strong>{dinero(despacho.total)}</strong>
       </div>
@@ -185,6 +187,7 @@ function PedidoActual({ despacho, camion, ocupado, accion, placa }) {
         <h2>¡Nuevo pedido para ti!</h2>
         <Cuenta segundos={segundos} fraccion={total > 0 ? restante / total : 0} />
         {detalle}
+        {conUbicacion && <MapaRuta placa={placa} despachoId={despacho.id} />}
         <div className="acciones-oferta">
           <button
             className="boton boton-secundario"
@@ -212,6 +215,7 @@ function PedidoActual({ despacho, camion, ocupado, accion, placa }) {
     <section className="tarjeta-chofer">
       <h2>Entrega en curso</h2>
       {detalle}
+      {conUbicacion && <MapaRuta placa={placa} despachoId={despacho.id} />}
       <button
         className="boton boton-exito"
         disabled={ocupado}

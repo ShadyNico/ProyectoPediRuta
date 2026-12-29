@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Regla actual, en orden de importancia:
+ * Regla del Sprint 3 (la reemplazó AsignacionPorTiempoDeRuta). En orden de importancia:
  * 1. Un camión de la MISMA ZONA del cliente.
  * 2. El más CERCANO (línea recta desde su última posición GPS).
  * 3. El que MENOS ENTREGAS lleva hoy (reparte el trabajo).

@@ -141,6 +141,9 @@ if ($oferta) {
     Anotar "        tardo $($reloj.ElapsedMilliseconds) ms desde que la bodega empezo; ofrecido a $($oferta.placa)"
     $visto = Esperar { $p = (Llamar 'GET' "$PEDIDOS/api/pedidos/$id" $bodega).Datos; $p.asignacion -eq 'ESPERANDO_CHOFER' } 10
     Comprobar 'Cola de vuelta: la bodega ve a quien se ofrecio' ([bool]$visto)
+    $r = Llamar 'GET' "$DESPACHO/api/camiones/$($oferta.placa)/ruta" $admin
+    Comprobar 'Ruta: el chofer ve el camino por las calles' ($r.Estado -eq 200 -and $r.Datos.segundos -gt 0 -and @($r.Datos.linea).Count -gt 2) "$($r.Estado)"
+    if ($r.Estado -eq 200) { Anotar "        $([math]::Round($r.Datos.metros)) m, $([math]::Round($r.Datos.segundos / 60, 1)) min" }
     $r = Llamar 'POST' "$DESPACHO/api/despachos/$($oferta.id)/aceptar" $admin @{ placa = $oferta.placa } $traza
     Comprobar 'El chofer acepta' ($r.Estado -eq 200) "$($r.Estado) $($r.Texto)"
     Comprobar 'RPC: Pedidos ya lo tiene EN_CAMINO en ese instante' ((EstadoDe $id) -eq 'EN_CAMINO') (EstadoDe $id)
@@ -156,6 +159,20 @@ Comprobar 'El mismo codigo de traza esta en el log de los tres servicios' (
     (LeerLog "$raiz\backend\logs\pediruta.log").Contains($traza) -and
     (LeerLog "$raiz\servicio-despacho\logs\despacho.log").Contains($traza) -and
     (LeerLog "$raiz\servicio-notificaciones\logs\notificaciones.log").Contains($traza)) $traza
+
+# ---------------------------------------------------------------- 2b
+Anotar '-- 2b. Comparacion de algoritmos de rutas (Sprint 6)' 'Cyan'
+$viaje = 'desdeLat=-0.256&desdeLon=-79.168&hastaLat=-0.287&hastaLon=-79.195'
+$r = Llamar 'GET' "$DESPACHO/api/rutas/comparar?$viaje" $admin
+$a = @($r.Datos.algoritmos)
+Comprobar 'Responde con los tres algoritmos' ($r.Estado -eq 200 -and $a.Count -eq 3) "$($r.Estado)"
+if ($a.Count -eq 3) {
+    Comprobar 'Los tres dan la misma duracion de viaje' ([math]::Abs($a[0].segundos - $a[1].segundos) -lt 0.001 -and [math]::Abs($a[0].segundos - $a[2].segundos) -lt 0.001)
+    Comprobar 'El mejorado revisa menos cruces que A* y A* menos que Dijkstra' ($a[2].revisados -lt $a[1].revisados -and $a[1].revisados -lt $a[0].revisados) "$($a[0].revisados) $($a[1].revisados) $($a[2].revisados)"
+    foreach ($x in $a) { Anotar "        $($x.algoritmo): $($x.revisados) cruces, $([math]::Round($x.microseg)) us" }
+}
+Comprobar 'Un punto en Guayaquil se rechaza con 400' ((Llamar 'GET' "$DESPACHO/api/rutas/comparar?desdeLat=-0.256&desdeLon=-79.168&hastaLat=-2.19&hastaLon=-79.88" $admin).Estado -eq 400)
+Comprobar 'Solo el administrador compara algoritmos' ((Llamar 'GET' "$DESPACHO/api/rutas/comparar?$viaje" $tienda).Estado -eq 403)
 
 # ---------------------------------------------------------------- 3
 Anotar '-- 3. Se apaga RabbitMQ' 'Cyan'
