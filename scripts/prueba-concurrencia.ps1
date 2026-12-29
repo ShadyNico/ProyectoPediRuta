@@ -19,25 +19,37 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
+# Sprint 4: la API pide iniciar sesion. Devuelve el encabezado Authorization listo para usar.
+function Entrar([string]$usuario, [string]$clave) {
+    $cuerpo = @{ usuario = $usuario; clave = $clave } | ConvertTo-Json
+    $r = Invoke-RestMethod -Method Post -Uri "$Api/api/auth/login" -ContentType 'application/json' -Body $cuerpo
+    return @{ Authorization = "Bearer $($r.token)" }
+}
+
 Write-Host "== Preparando la prueba ==" -ForegroundColor Cyan
-$catalogo = Invoke-RestMethod -Uri "$Api/api/productos"
+$admin = Entrar 'admin' 'admin123'      # ajusta el stock y lee las metricas
+$tienda = Entrar 'tienda' 'cliente123'  # hace los pedidos
+$catalogo = Invoke-RestMethod -Uri "$Api/api/productos" -Headers $admin
 $item = $catalogo | Where-Object { $_.nombre -eq $Producto } | Select-Object -First 1
 if (-not $item) { throw "No existe el producto '$Producto'" }
 $id = $item.id
 
-Invoke-RestMethod -Method Put -Uri "$Api/api/productos/$id/stock" -ContentType 'application/json' `
+Invoke-RestMethod -Method Put -Uri "$Api/api/productos/$id/stock" -Headers $admin -ContentType 'application/json' `
     -Body (@{ stock = $Stock } | ConvertTo-Json) | Out-Null
-Invoke-RestMethod -Method Delete -Uri "$Api/api/metricas/concurrencia" | Out-Null
+Invoke-RestMethod -Method Delete -Uri "$Api/api/metricas/concurrencia" -Headers $admin | Out-Null
 Write-Host "Producto: $Producto (id $id). Stock fijado en $Stock."
 Write-Host "Lanzando $Clientes pedidos de 1 unidad al mismo tiempo..."
 
 $http = New-Object System.Net.Http.HttpClient
+$http.DefaultRequestHeaders.Add('Authorization', $tienda.Authorization)
 $tareas = New-Object 'System.Collections.Generic.List[System.Threading.Tasks.Task[System.Net.Http.HttpResponseMessage]]'
 $reloj = [System.Diagnostics.Stopwatch]::StartNew()
 for ($i = 1; $i -le $Clientes; $i++) {
     $json = @{
         cliente   = "Cliente de prueba $i"
         direccion = 'Prueba de concurrencia'
+        lat       = -0.2532
+        lon       = -79.1718
         items     = @(@{ productoId = $id; cantidad = 1 })
     } | ConvertTo-Json -Depth 4
     $cuerpo = New-Object System.Net.Http.StringContent($json, [System.Text.Encoding]::UTF8, 'application/json')
@@ -50,8 +62,8 @@ $aceptados = @($tareas | Where-Object { [int]$_.Result.StatusCode -eq 201 }).Cou
 $rechazados = @($tareas | Where-Object { [int]$_.Result.StatusCode -eq 409 }).Count
 $otros = $Clientes - $aceptados - $rechazados
 
-$final = (Invoke-RestMethod -Uri "$Api/api/productos") | Where-Object { $_.id -eq $id }
-$metricas = Invoke-RestMethod -Uri "$Api/api/metricas/concurrencia"
+$final = (Invoke-RestMethod -Uri "$Api/api/productos" -Headers $admin) | Where-Object { $_.id -eq $id }
+$metricas = Invoke-RestMethod -Uri "$Api/api/metricas/concurrencia" -Headers $admin
 
 Write-Host ""
 Write-Host "== Resultado ==" -ForegroundColor Cyan

@@ -18,7 +18,9 @@ import java.util.List;
 public record CrearPedidoRequest(
         @NotBlank(message = "escribe el nombre del negocio") @Size(max = 120) String cliente,
         @NotBlank(message = "escribe la dirección de entrega") @Size(max = 250) String direccion,
-        @NotEmpty(message = "el pedido no tiene productos") @Size(max = 50) List<@Valid Linea> items) {
+        @NotEmpty(message = "el pedido no tiene productos") @Size(max = 50) List<@Valid Linea> items,
+        @NotNull(message = "marca tu ubicación en el mapa") Double lat,
+        @NotNull(message = "marca tu ubicación en el mapa") Double lon) {
 
     public record Linea(
             @NotNull Long productoId,

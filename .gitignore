@@ -25,3 +25,12 @@ frontend/public/mapa/*.layerstats.tsv.gz
 .DS_Store
 Thumbs.db
 .env
+
+# Logs del backend y resultados de pruebas (Sprint 4)
+backend/logs/
+logs/
+pruebas-resultados/
+
+# Servicios del Sprint 5
+servicio-*/target/
+servicio-*/logs/

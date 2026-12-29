@@ -1,5 +1,6 @@
 package ec.pediruta.inventario;
 
+import ec.pediruta.comun.Auditoria;
 import ec.pediruta.comun.ReintentoOptimista;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -34,7 +35,9 @@ public class ProductoController {
     /** Fija el stock de un producto (bodega/administrador y pruebas de concurrencia). */
     @PutMapping("/{id}/stock")
     public ProductoDto ajustarStock(@PathVariable Long id, @Valid @RequestBody AjustarStock cuerpo) {
-        return reintento.ejecutar(() -> inventario.ajustarStock(id, cuerpo.stock()));
+        ProductoDto producto = reintento.ejecutar(() -> inventario.ajustarStock(id, cuerpo.stock()));
+        Auditoria.registrar("STOCK_AJUSTADO", "producto=" + id + " stock=" + cuerpo.stock());
+        return producto;
     }
 
     public record AjustarStock(@NotNull @Min(0) Integer stock) {

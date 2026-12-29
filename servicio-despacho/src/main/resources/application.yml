@@ -1,0 +1,77 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: pediruta-despacho
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pediruta_despacho
+    username: pediruta
+    password: pediruta
+    hikari:
+      # Si la base no responde, fallar rápido en lugar de colgarse (falacia: "la latencia es cero")
+      connection-timeout: 3000
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: pediruta
+    password: pediruta
+    connection-timeout: 2s
+    # El broker confirma cada mensaje antes de darlo por enviado (ver Mensajeria/BandejaSalida)
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # Un mensaje a la vez y en orden; si falla 3 veces, va a la cola pediruta.muertos
+        concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            # Falacia "la latencia es cero": nunca esperar para siempre a otro servicio
+            connect-timeout: 1000
+            read-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+pediruta:
+  servicios:
+    # Dónde está el servicio de Pedidos (en el Sprint 7 será Nginx con varias réplicas)
+    pedidos: ${PEDIRUTA_URL_PEDIDOS:http://localhost:8080}
+  seguridad:
+    # La MISMA clave en los tres servicios: así todos validan el token del login.
+    # Clave para firmar los tokens JWT (HS256, mínimo 32 caracteres).
+    # Esta es solo para desarrollo: en producción se pasa por variable de entorno
+    # PEDIRUTA_SECRETO y nunca se sube a GitHub.
+    secreto: ${PEDIRUTA_SECRETO:pediruta-clave-de-desarrollo-cambiar-en-produccion-2026}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    ec.pediruta: DEBUG
+    # Con RabbitMQ apagado, el oyente reintenta cada 5 s: no llenar el log de avisos
+    org.springframework.amqp.rabbit.listener: ERROR
+  pattern:
+    # Cada línea lleva [código de traza  usuario] (ver FiltroTraza y logback-spring.xml)
+    level: "%5p [%X{traceId:--} %X{usuario:--}]"
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7

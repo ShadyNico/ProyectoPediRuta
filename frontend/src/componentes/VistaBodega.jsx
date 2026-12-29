@@ -5,13 +5,24 @@ import { useAlRecibir } from '../tiemporeal.js'
 // Historia H06: la bodega ve los pedidos nuevos y los prepara.
 // Sprint 2: los cambios llegan al instante por WebSocket. Si el WebSocket se cae,
 // igual se consulta cada 30 s como respaldo (la red no es confiable).
-const ESTADOS_ACTIVOS = ['PENDIENTE', 'PREPARANDO', 'LISTO']
+// Sprint 3: al marcar LISTO, el sistema busca chofer solo; la bodega ve el avance.
+const ESTADOS_ACTIVOS = ['PENDIENTE', 'PREPARANDO', 'LISTO', 'EN_CAMINO']
 const INTERVALO_MS = 30000
 
 const ESTADO = {
   PENDIENTE: { texto: 'Pendiente', clase: 'insignia-pendiente' },
   PREPARANDO: { texto: 'Preparando', clase: 'insignia-preparando' },
-  LISTO: { texto: 'Listo · espera chofer', clase: 'insignia-listo' },
+  LISTO: { texto: 'Listo', clase: 'insignia-listo' },
+  EN_CAMINO: { texto: 'En camino', clase: 'insignia-camino' },
+}
+
+/** Texto corto del avance de la asignación de chofer. */
+function textoAsignacion(p) {
+  if (p.estado === 'EN_CAMINO') return `En camino con ${p.choferAsignado} (${p.placaAsignada})`
+  if (p.estado !== 'LISTO') return null
+  if (p.asignacion === 'ESPERANDO_CHOFER') return `Ofrecido a ${p.choferAsignado} (${p.placaAsignada}), esperando respuesta`
+  if (p.asignacion === 'SIN_CHOFER') return 'Sin camión libre: en cola de espera'
+  return 'Buscando chofer...'
 }
 
 export default function VistaBodega() {
@@ -84,6 +95,7 @@ export default function VistaBodega() {
           <Metrica valor={cuenta('PENDIENTE')} etiqueta="Pendientes" />
           <Metrica valor={cuenta('PREPARANDO')} etiqueta="Preparando" />
           <Metrica valor={cuenta('LISTO')} etiqueta="Listos, esperando chofer" />
+          <Metrica valor={cuenta('EN_CAMINO')} etiqueta="En camino" />
         </div>
 
         {error && <div className="aviso aviso-error">{error}</div>}
@@ -101,8 +113,14 @@ export default function VistaBodega() {
                 <strong>{p.cliente}</strong>
                 <span className="texto-suave">
                   {p.items.length} {p.items.length === 1 ? 'producto' : 'productos'} · {Number(p.pesoKg)} kg ·{' '}
+                  {p.zona ? `Zona ${p.zona} · ` : ''}
                   {p.direccion}
                 </span>
+                {textoAsignacion(p) && (
+                  <span className={`asignacion asignacion-${(p.asignacion || 'buscando').toLowerCase()}`}>
+                    {textoAsignacion(p)}
+                  </span>
+                )}
               </span>
               <span className="texto-suave">{hora(p.creadoEn)}</span>
               <span className={`insignia ${ESTADO[p.estado].clase}`}>{ESTADO[p.estado].texto}</span>
@@ -121,7 +139,8 @@ export default function VistaBodega() {
               <span className={`insignia ${ESTADO[pedido.estado].clase}`}>{ESTADO[pedido.estado].texto}</span>
             </div>
             <p className="texto-suave">
-              {pedido.cliente} · {pedido.direccion}
+              {pedido.cliente} · {pedido.zona ? `Zona ${pedido.zona} · ` : ''}
+              {pedido.direccion}
             </p>
             <h3 className="subtitulo-panel">Lista de preparación</h3>
             {pedido.items.map((i) => (
@@ -129,7 +148,7 @@ export default function VistaBodega() {
                 <input
                   type="checkbox"
                   disabled={pedido.estado !== 'PREPARANDO'}
-                  checked={pedido.estado === 'LISTO' || marcadosDe(pedido.id).has(i.productoId)}
+                  checked={['LISTO', 'EN_CAMINO'].includes(pedido.estado) || marcadosDe(pedido.id).has(i.productoId)}
                   onChange={() => alternar(pedido.id, i.productoId)}
                 />
                 <span>{i.nombre}</span>
@@ -171,10 +190,13 @@ export default function VistaBodega() {
               </>
             )}
             {pedido.estado === 'LISTO' && (
-              <div className="aviso aviso-info">
-                Listo para despacho. En el Sprint 3 el sistema le asignará chofer y camión automáticamente.
+              <div className={`aviso ${pedido.asignacion === 'SIN_CHOFER' ? 'aviso-alerta' : 'aviso-info'}`}>
+                {textoAsignacion(pedido)}.
+                {pedido.asignacion === 'ESPERANDO_CHOFER' && ' Tiene 60 s; si no acepta, pasa a otro chofer.'}
+                {pedido.asignacion === 'SIN_CHOFER' && ' Se asignará apenas se libere un camión.'}
               </div>
             )}
+            {pedido.estado === 'EN_CAMINO' && <div className="aviso aviso-ok">{textoAsignacion(pedido)}.</div>}
           </>
         )}
       </aside>

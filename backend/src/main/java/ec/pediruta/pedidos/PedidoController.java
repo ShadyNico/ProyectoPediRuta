@@ -1,6 +1,9 @@
 package ec.pediruta.pedidos;
 
+import ec.pediruta.comun.Auditoria;
+import ec.pediruta.comun.OperacionInvalidaException;
 import ec.pediruta.comun.ReintentoOptimista;
+import ec.pediruta.seguridad.Sesion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Quién puede llamar a cada método lo decide ConfiguracionSeguridad (por rol).
+ * Aquí se aplica la regla fina: un cliente solo ve sus propios pedidos.
+ */
 @RestController
 @RequestMapping("/api/pedidos")
 public class PedidoController {
@@ -32,24 +39,34 @@ public class PedidoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PedidoDto crear(@Valid @RequestBody CrearPedidoRequest solicitud) {
-        return reintento.ejecutar(() -> servicio.crear(solicitud));
+        String autor = Sesion.actual().usuario();
+        PedidoDto creado = reintento.ejecutar(() -> servicio.crear(solicitud, autor));
+        Auditoria.registrar("PEDIDO_CREADO", "pedido=" + creado.id() + " total=" + creado.total()
+                + " zona=" + creado.zona());
+        return creado;
     }
 
     /** Ejemplo: /api/pedidos?estado=PENDIENTE,PREPARANDO (sin filtro: los últimos 50). */
     @GetMapping
     public List<PedidoDto> listar(@RequestParam(name = "estado", required = false) List<EstadoPedido> estados) {
-        return servicio.listar(estados);
+        return servicio.listar(estados, Sesion.soloDelCliente());
     }
 
     @GetMapping("/{id}")
     public PedidoDto obtener(@PathVariable Long id) {
-        return servicio.obtener(id);
+        return servicio.obtener(id, Sesion.soloDelCliente());
     }
 
     /** La bodega avanza el pedido: PREPARANDO, LISTO o CANCELADO. */
     @PatchMapping("/{id}/estado")
     public PedidoDto cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambiarEstado cuerpo) {
-        return reintento.ejecutar(() -> servicio.cambiarEstado(id, cuerpo.estado()));
+        if (cuerpo.estado() == EstadoPedido.EN_CAMINO || cuerpo.estado() == EstadoPedido.ENTREGADO) {
+            // Eso lo decide el chofer, a través del servicio de Despacho
+            throw new OperacionInvalidaException("Solo el chofer puede marcar el pedido como " + cuerpo.estado());
+        }
+        PedidoDto cambiado = reintento.ejecutar(() -> servicio.cambiarEstado(id, cuerpo.estado()));
+        Auditoria.registrar("PEDIDO_ESTADO", "pedido=" + id + " estado=" + cuerpo.estado());
+        return cambiado;
     }
 
     public record CambiarEstado(@NotNull EstadoPedido estado) {

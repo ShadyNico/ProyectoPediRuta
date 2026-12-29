@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Protocol } from 'pmtiles'
-import { crearEstilo } from './estiloMapa.js'
-import { useEventos } from '../tiemporeal.js'
+import { CENTRO_SANTO_DOMINGO, estiloBase, mapaDisponible, registrarPmtiles } from './mapaBase.js'
+import { useAlRecibir, useEventos } from '../tiemporeal.js'
+import { api } from '../api.js'
 
 // H02: mapa propio de Santo Domingo, servido desde la laptop (sin internet).
-// H07-H08 (Sprint 2): los camiones se mueven en vivo con las posiciones que llegan por WebSocket.
-const ARCHIVO_MAPA = '/mapa/santo_domingo.pmtiles'
-const CENTRO_SANTO_DOMINGO = [-79.172, -0.253] // [longitud, latitud]
+// Sprint 2: camiones en vivo por WebSocket.
+// Sprint 3: zonas de reparto (PostGIS) y pedidos activos con su ubicación.
 const SIN_SENAL_MS = 15000 // si un camión no reporta en 15 s, se muestra en gris
+const ESTADOS_EN_MAPA = ['PENDIENTE', 'PREPARANDO', 'LISTO', 'EN_CAMINO']
 
 export default function Mapa() {
   const contenedor = useRef(null)
   const mapaRef = useRef(null)
-  const marcadores = useRef(new Map()) // placa -> maplibregl.Marker
+  const marcadores = useRef(new Map()) // placa -> marcador de camión
+  const pines = useRef(new Map()) // id de pedido -> marcador de cliente
   const [falta, setFalta] = useState(false)
   const [listo, setListo] = useState(false)
   const [camiones, setCamiones] = useState({}) // placa -> última posición
+  const [pedidos, setPedidos] = useState([])
   const [ahora, setAhora] = useState(Date.now())
   const [retrasoMs, setRetrasoMs] = useState(null)
 
@@ -28,57 +30,67 @@ export default function Mapa() {
     setCamiones((actual) => ({ ...actual, [p.placa]: p }))
   })
 
+  const cargarPedidos = () =>
+    api
+      .pedidos(ESTADOS_EN_MAPA)
+      .then(setPedidos)
+      .catch(() => {})
+  useAlRecibir('pedido', cargarPedidos)
+
   // Crear el mapa (una sola vez)
   useEffect(() => {
     let mapa
     let cancelado = false
-    const protocolo = new Protocol()
-    maplibregl.addProtocol('pmtiles', protocolo.tile)
+    registrarPmtiles()
 
-    fetch(ARCHIVO_MAPA, { method: 'HEAD' })
-      .then((r) => {
-        const tipo = r.headers.get('content-type') || ''
-        // Vite responde index.html (text/html) cuando el archivo no existe
-        if (!r.ok || tipo.includes('text/html')) throw new Error('sin mapa')
-        if (cancelado) return
-        mapa = new maplibregl.Map({
-          container: contenedor.current,
-          style: crearEstilo(`pmtiles://${window.location.origin}${ARCHIVO_MAPA}`),
-          center: CENTRO_SANTO_DOMINGO,
-          zoom: 13,
-          minZoom: 10,
-          maxZoom: 18,
-        })
-        mapa.addControl(new maplibregl.NavigationControl(), 'top-right')
-        mapa.addControl(new maplibregl.ScaleControl({ unit: 'metric' }))
-        mapaRef.current = mapa
-        setListo(true)
-
-        // Posiciones conocidas hasta ahora; las nuevas llegan por WebSocket
-        fetch('/api/camiones/posiciones')
-          .then((res) => (res.ok ? res.json() : []))
-          .then((lista) =>
-            setCamiones((actual) => {
-              const copia = { ...actual }
-              lista.forEach((p) => {
-                if (!copia[p.placa]) copia[p.placa] = p
-              })
-              return copia
-            }),
-          )
-          .catch(() => {})
+    mapaDisponible().then((hay) => {
+      if (cancelado) return
+      if (!hay) {
+        setFalta(true)
+        return
+      }
+      mapa = new maplibregl.Map({
+        container: contenedor.current,
+        style: estiloBase(),
+        center: CENTRO_SANTO_DOMINGO,
+        zoom: 13,
+        minZoom: 10,
+        maxZoom: 18,
       })
-      .catch(() => !cancelado && setFalta(true))
+      mapa.addControl(new maplibregl.NavigationControl(), 'top-right')
+      mapa.addControl(new maplibregl.ScaleControl({ unit: 'metric' }))
+      mapa.on('load', () => dibujarZonas(mapa))
+      mapaRef.current = mapa
+      setListo(true)
+
+      // Lo conocido hasta ahora; lo nuevo llega por WebSocket
+      api
+        .posiciones()
+        .then((lista) =>
+          setCamiones((actual) => {
+            const copia = { ...actual }
+            lista.forEach((p) => {
+              if (!copia[p.placa]) copia[p.placa] = p
+            })
+            return copia
+          }),
+        )
+        .catch(() => {})
+      cargarPedidos()
+    })
 
     const marcadoresActuales = marcadores.current
+    const pinesActuales = pines.current
     return () => {
       cancelado = true
       marcadoresActuales.forEach((m) => m.remove())
       marcadoresActuales.clear()
+      pinesActuales.forEach((m) => m.remove())
+      pinesActuales.clear()
       mapaRef.current = null
       if (mapa) mapa.remove()
-      maplibregl.removeProtocol('pmtiles')
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Reloj para saber qué camiones dejaron de reportar
@@ -105,6 +117,33 @@ export default function Mapa() {
     })
   }, [camiones, ahora, listo])
 
+  // Pines de los clientes con pedidos activos
+  useEffect(() => {
+    const mapa = mapaRef.current
+    if (!listo || !mapa) return
+    const visibles = new Set()
+    pedidos
+      .filter((p) => p.lat != null && p.lon != null)
+      .forEach((p) => {
+        visibles.add(p.id)
+        let pin = pines.current.get(p.id)
+        if (!pin) {
+          pin = new maplibregl.Marker({ element: crearElementoCliente(p), anchor: 'bottom' })
+            .setLngLat([p.lon, p.lat])
+            .addTo(mapa)
+          pines.current.set(p.id, pin)
+        }
+        pin.getElement().title = `#${p.id} · ${p.cliente} · ${p.estado}`
+        pin.getElement().classList.toggle('pin-en-camino', p.estado === 'EN_CAMINO')
+      })
+    pines.current.forEach((pin, id) => {
+      if (!visibles.has(id)) {
+        pin.remove()
+        pines.current.delete(id)
+      }
+    })
+  }, [pedidos, listo])
+
   const centrarEn = (p) => mapaRef.current?.flyTo({ center: [p.lon, p.lat], zoom: 16 })
 
   if (falta) {
@@ -120,6 +159,7 @@ export default function Mapa() {
 
   const lista = Object.values(camiones).sort((a, b) => a.placa.localeCompare(b.placa))
   const enVivo = lista.filter((p) => ahora - p.recibidoEnMs <= SIN_SENAL_MS).length
+  const conUbicacion = pedidos.filter((p) => p.lat != null).length
 
   return (
     <div className="mapa-envoltura">
@@ -134,6 +174,9 @@ export default function Mapa() {
         <p className="texto-suave">
           {conexion === 'conectado' ? 'WebSocket conectado' : 'Reconectando WebSocket...'}
           {retrasoMs !== null && conexion === 'conectado' && ` · retraso ${retrasoMs} ms`}
+        </p>
+        <p className="texto-suave">
+          {conUbicacion} {conUbicacion === 1 ? 'pedido activo' : 'pedidos activos'} en el mapa
         </p>
         {lista.length === 0 && (
           <p className="texto-suave flota-vacia">
@@ -166,6 +209,41 @@ export default function Mapa() {
   )
 }
 
+/** Polígonos de las zonas guardados en PostGIS, con su color y nombre. */
+function dibujarZonas(mapa) {
+  api
+    .zonas()
+    .then((geojson) => {
+      if (!geojson || !mapa.getStyle()) return
+      mapa.addSource('zonas', { type: 'geojson', data: geojson })
+      mapa.addLayer({
+        id: 'zonas-relleno',
+        type: 'fill',
+        source: 'zonas',
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.08 },
+      })
+      mapa.addLayer({
+        id: 'zonas-borde',
+        type: 'line',
+        source: 'zonas',
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-dasharray': [3, 2] },
+      })
+      mapa.addLayer({
+        id: 'zonas-nombre',
+        type: 'symbol',
+        source: 'zonas',
+        layout: {
+          'text-field': ['concat', 'ZONA ', ['upcase', ['get', 'nombre']]],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 15,
+          'text-letter-spacing': 0.1,
+        },
+        paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+      })
+    })
+    .catch(() => {})
+}
+
 function crearElementoCamion(p) {
   const el = document.createElement('div')
   el.className = 'marcador-camion'
@@ -174,6 +252,18 @@ function crearElementoCamion(p) {
       <circle cx="6" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/></svg>`
   const etiqueta = document.createElement('span')
   etiqueta.textContent = p.placa
+  el.appendChild(etiqueta)
+  return el
+}
+
+function crearElementoCliente(p) {
+  const el = document.createElement('div')
+  el.className = 'pin-cliente'
+  el.innerHTML = `<svg width="28" height="36" viewBox="0 0 34 44" aria-hidden="true">
+      <path d="M17 43 C17 43 2 26 2 16 A15 15 0 0 1 32 16 C32 26 17 43 17 43 Z" fill="currentColor" stroke="#fff" stroke-width="2.5"/>
+      <circle cx="17" cy="16" r="6" fill="#fff"/></svg>`
+  const etiqueta = document.createElement('span')
+  etiqueta.textContent = `#${p.id}`
   el.appendChild(etiqueta)
   return el
 }

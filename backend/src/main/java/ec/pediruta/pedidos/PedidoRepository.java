@@ -14,4 +14,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     /** Sin EntityGraph: con límite + colección, Hibernate tendría que paginar en memoria. */
     List<Pedido> findTop50ByOrderByCreadoEnDesc();
+
+    /** Los pedidos de un solo cliente (Sprint 4: cada tienda ve solo los suyos). */
+    List<Pedido> findTop50ByCreadoPorIgnoreCaseOrderByCreadoEnDesc(String creadoPor);
 }

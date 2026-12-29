@@ -10,7 +10,15 @@ param([string]$Api = 'http://localhost:8080')
 
 $ErrorActionPreference = 'Stop'
 
-$pendientes = Invoke-RestMethod -Uri "$Api/api/pedidos?estado=PENDIENTE"
+# Sprint 4: la API pide iniciar sesion. Devuelve el encabezado Authorization listo para usar.
+function Entrar([string]$usuario, [string]$clave) {
+    $cuerpo = @{ usuario = $usuario; clave = $clave } | ConvertTo-Json
+    $r = Invoke-RestMethod -Method Post -Uri "$Api/api/auth/login" -ContentType 'application/json' -Body $cuerpo
+    return @{ Authorization = "Bearer $($r.token)" }
+}
+$bodega = Entrar 'bodega' 'bodega123'
+
+$pendientes = Invoke-RestMethod -Uri "$Api/api/pedidos?estado=PENDIENTE" -Headers $bodega
 $pruebas = @($pendientes | Where-Object { $_.direccion -eq 'Prueba de concurrencia' })
 
 if ($pruebas.Count -eq 0) {
@@ -22,7 +30,7 @@ Write-Host "Cancelando $($pruebas.Count) pedidos de prueba..."
 $cancelados = 0
 foreach ($p in $pruebas) {
     try {
-        Invoke-RestMethod -Method Patch -Uri "$Api/api/pedidos/$($p.id)/estado" `
+        Invoke-RestMethod -Method Patch -Uri "$Api/api/pedidos/$($p.id)/estado" -Headers $bodega `
             -ContentType 'application/json' -Body '{"estado":"CANCELADO"}' | Out-Null
         $cancelados++
     } catch {

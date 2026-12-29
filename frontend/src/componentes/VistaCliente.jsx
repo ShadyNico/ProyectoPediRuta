@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, dinero, guardarLocal, leerLocal } from '../api.js'
 import { useAlRecibir } from '../tiemporeal.js'
+import { sesionActual } from '../sesion.js'
+import SelectorUbicacion from './SelectorUbicacion.jsx'
 
 // Historias H03 y H04: el cliente ve el catálogo con stock real y hace su pedido.
 export default function VistaCliente() {
@@ -10,10 +12,22 @@ export default function VistaCliente() {
   const [categoria, setCategoria] = useState('Todos')
   const [busqueda, setBusqueda] = useState('')
   const [carrito, setCarrito] = useState({}) // { productoId: cantidad }
-  const [cliente, setCliente] = useState(() => leerLocal('pediruta.cliente', ''))
+  // Sprint 4: si entra una tienda, el nombre del negocio es el de su usuario
+  const [cliente, setCliente] = useState(() => {
+    const usuario = sesionActual()?.usuario
+    return usuario?.rol === 'CLIENTE' ? usuario.nombre : leerLocal('pediruta.cliente', '')
+  })
   const [direccion, setDireccion] = useState(() => leerLocal('pediruta.direccion', ''))
   const [enviando, setEnviando] = useState(false)
   const [aviso, setAviso] = useState(null) // { tipo: 'ok' | 'error', texto }
+  const [ubicacion, setUbicacion] = useState(() => {
+    try {
+      return JSON.parse(leerLocal('pediruta.ubicacion', 'null'))
+    } catch {
+      return null
+    }
+  })
+  const [zona, setZona] = useState({ estado: 'sin-marcar' }) // sin-marcar | buscando | ok | error
 
   const cargar = async () => {
     try {
@@ -30,8 +44,10 @@ export default function VistaCliente() {
     cargar()
   }, [])
 
-  // Si otro cliente compra o se cancela un pedido, el stock se actualiza solo
+  // Si otro cliente compra o se cancela un pedido, el stock se actualiza solo.
+  // Sprint 4: de los pedidos ajenos solo llega el aviso "stock" (sin datos privados).
   useAlRecibir('pedido', cargar)
+  useAlRecibir('stock', cargar)
 
   const categorias = useMemo(
     () => ['Todos', ...new Set(productos.map((p) => p.categoria))],
@@ -61,7 +77,26 @@ export default function VistaCliente() {
     })
   }
 
-  const puedeConfirmar = lineas.length > 0 && cliente.trim() && direccion.trim() && !enviando
+  // Sprint 3: el cliente marca dónde recibe; PostGIS dice la zona
+  const elegirUbicacion = async (punto) => {
+    setUbicacion(punto)
+    guardarLocal('pediruta.ubicacion', JSON.stringify(punto))
+    setZona({ estado: 'buscando' })
+    try {
+      const respuesta = await api.ubicar(punto.lat.toFixed(6), punto.lon.toFixed(6))
+      setZona({ estado: 'ok', nombre: respuesta.zona })
+    } catch (e) {
+      setZona({ estado: 'error', texto: e.message })
+    }
+  }
+
+  useEffect(() => {
+    if (ubicacion) elegirUbicacion(ubicacion) // confirma la zona de la ubicación guardada
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const puedeConfirmar =
+    lineas.length > 0 && cliente.trim() && direccion.trim() && zona.estado === 'ok' && !enviando
 
   const confirmar = async () => {
     setEnviando(true)
@@ -72,10 +107,15 @@ export default function VistaCliente() {
       const pedido = await api.crearPedido({
         cliente,
         direccion,
+        lat: ubicacion.lat,
+        lon: ubicacion.lon,
         items: lineas.map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad })),
       })
       setCarrito({})
-      setAviso({ tipo: 'ok', texto: `Pedido #${pedido.id} enviado a bodega · ${dinero(pedido.total)}` })
+      setAviso({
+        tipo: 'ok',
+        texto: `Pedido #${pedido.id} enviado a bodega · ${dinero(pedido.total)} · Zona ${pedido.zona}`,
+      })
     } catch (e) {
       setAviso({ tipo: 'error', texto: e.message })
     } finally {
@@ -193,6 +233,17 @@ export default function VistaCliente() {
             placeholder="Av. Quito y Río Toachi"
           />
         </label>
+
+        <div className="campo">
+          <span>Ubicación en el mapa</span>
+          <SelectorUbicacion valor={ubicacion} onCambio={elegirUbicacion} />
+          <span className={`zona-elegida zona-${zona.estado}`}>
+            {zona.estado === 'sin-marcar' && 'Toca el mapa donde recibes el pedido'}
+            {zona.estado === 'buscando' && 'Buscando tu zona...'}
+            {zona.estado === 'ok' && `Zona ${zona.nombre} · puedes arrastrar el pin para ajustar`}
+            {zona.estado === 'error' && zona.texto}
+          </span>
+        </div>
 
         {aviso && <div className={`aviso aviso-${aviso.tipo}`}>{aviso.texto}</div>}
 

@@ -11,6 +11,25 @@ spring:
     hikari:
       # Si la base no responde, fallar rápido en lugar de colgarse (falacia: "la latencia es cero")
       connection-timeout: 3000
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: pediruta
+    password: pediruta
+    connection-timeout: 2s
+    # El broker confirma cada mensaje antes de darlo por enviado (ver Mensajeria/BandejaSalida)
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # Un mensaje a la vez y en orden; si falla 3 veces, va a la cola pediruta.muertos
+        concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2
   jpa:
     open-in-view: false
     hibernate:
@@ -25,6 +44,18 @@ pediruta:
     puerto: 9090
     # Si un dispositivo no envía nada en este tiempo, se cierra su conexión
     tiempo-espera-ms: 30000
+  seguridad:
+    # Clave para firmar los tokens JWT (HS256, mínimo 32 caracteres).
+    # Esta es solo para desarrollo: en producción se pasa por variable de entorno
+    # PEDIRUTA_SECRETO y nunca se sube a GitHub.
+    secreto: ${PEDIRUTA_SECRETO:pediruta-clave-de-desarrollo-cambiar-en-produccion-2026}
+    # Duración del token: un turno de trabajo (8 horas)
+    minutos-token: 480
+    # Freno a la fuerza bruta: 5 intentos fallidos seguidos = 5 minutos bloqueado
+    intentos-maximos: 5
+    minutos-bloqueo: 5
+    # Páginas que pueden abrir el WebSocket (el navegador manda su "Origin")
+    origenes-ws: "http://localhost:[*],http://127.0.0.1:[*],http://192.168.*:[*],http://10.*:[*]"
 
 management:
   endpoints:
@@ -35,3 +66,12 @@ management:
 logging:
   level:
     ec.pediruta: DEBUG
+    # Con RabbitMQ apagado, el oyente reintenta cada 5 s: no llenar el log de avisos
+    org.springframework.amqp.rabbit.listener: ERROR
+  pattern:
+    # Cada línea lleva [código de traza  usuario] (ver FiltroTraza y logback-spring.xml)
+    level: "%5p [%X{traceId:--} %X{usuario:--}]"
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7

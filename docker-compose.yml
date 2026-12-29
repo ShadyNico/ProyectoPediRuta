@@ -21,11 +21,31 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Sprint 5 (Unidad 3): cola de mensajes entre los servicios.
+  # Panel web: http://localhost:15672  (usuario pediruta, clave pediruta)
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: pediruta-rabbit
+    hostname: pediruta-rabbit   # fijo: RabbitMQ guarda sus datos con este nombre
+    environment:
+      RABBITMQ_DEFAULT_USER: pediruta
+      RABBITMQ_DEFAULT_PASS: pediruta
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - datos-rabbit:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+
   # Se agregan en sprints posteriores (no instalar todavía):
-  # rabbitmq  -> Sprint 5 (Unidad 3, colas)
-  # keycloak  -> Sprint 4 (Unidad 2, OAuth2/JWT) - opcional
   # nginx     -> Sprint 7 (Unidad 3, balanceo)
   # graphhopper -> Sprint 6 (rutas)
 
 volumes:
   datos-db:
+  datos-rabbit:

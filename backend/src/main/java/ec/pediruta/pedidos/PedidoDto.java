@@ -13,7 +13,14 @@ public record PedidoDto(
         OffsetDateTime actualizadoEn,
         BigDecimal total,
         BigDecimal pesoKg,
-        List<Item> items) {
+        List<Item> items,
+        Double lat,
+        Double lon,
+        String zona,
+        AsignacionEstado asignacion,
+        String placaAsignada,
+        String choferAsignado,
+        String creadoPor) {
 
     public record Item(Long productoId, String nombre, int cantidad, BigDecimal precioUnitario, BigDecimal subtotal) {
     }
@@ -24,6 +31,8 @@ public record PedidoDto(
                         i.getPrecioUnitario(), i.subtotal()))
                 .toList();
         return new PedidoDto(p.getId(), p.getCliente(), p.getDireccion(), p.getEstado(),
-                p.getCreadoEn(), p.getActualizadoEn(), p.getTotal(), p.getPesoKg(), items);
+                p.getCreadoEn(), p.getActualizadoEn(), p.getTotal(), p.getPesoKg(), items,
+                p.getLat(), p.getLon(), p.getZona(),
+                p.getAsignacion(), p.getPlacaAsignada(), p.getChoferAsignado(), p.getCreadoPor());
     }
 }

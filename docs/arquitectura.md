@@ -23,8 +23,8 @@ PediRuta lo es porque sus partes viven en dispositivos distintos y se comunican 
 
 | Etapa | Unidad | Arquitectura |
 |---|---|---|
-| 1 | Unidades 1 y 2 | **Monolito modular**: una sola app Spring Boot con paquetes separados (`pedidos`, `inventario`, `tracking`, `salud`, `comun`) |
-| 2 | Unidad 3 | **Servicios con eventos**: Pedidos+Inventario, Despacho y Notificaciones, cada uno con su base, comunicados por RPC (OpenFeign) y colas (RabbitMQ) |
+| 1 (hasta el Sprint 4) | Unidades 1 y 2 | **Monolito modular**: una sola app Spring Boot con paquetes separados (`pedidos`, `inventario`, `tracking`, `salud`, `comun`) |
+| 2 (actual, Sprint 5) | Unidad 3 | **Servicios con eventos**: Pedidos+Inventario, Despacho y Notificaciones, cada uno con su base, comunicados por RPC (OpenFeign) y colas (RabbitMQ) |
 | 3 | Unidad 3 | **Réplicas con balanceo**: 2-3 instancias de cada servicio crítico detrás de Nginx |
 
 Se empieza como monolito para tener funcionalidad pronto; los paquetes ya marcan por dónde se cortará después.

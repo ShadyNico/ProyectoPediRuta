@@ -3,14 +3,16 @@
 Sistema distribuido de pedidos y despachos en tiempo real para una distribuidora de Santo Domingo, Ecuador.
 Proyecto de **Aplicaciones Distribuidas** – ESPE Santo Domingo.
 
-Estado: **Sprint 2** (camión en vivo con sockets TCP y WebSockets). Sprints 0 y 1 cerrados.
+Estado: **Sprint 5** (servicios con RabbitMQ y RPC). Sprints 0 a 5 hechos. Usuarios de prueba en `docs/sprint4.md`.
 
 | Sprint | Contenido | Estado |
 |---|---|---|
 | 0 | Base del proyecto, `/api/salud`, mapa propio sin internet | ✅ |
 | 1 | Catálogo, pedidos, vista Cliente y Bodega, bloqueo optimista | ✅ · `docs/sprint1.md` |
-| 2 | Camión en vivo: simulador GPS (socket TCP) y WebSocket | En curso · `docs/sprint2.md` |
-| 3 | Despacho: zonas con PostGIS, asignación de chofer y camión | Pendiente |
+| 2 | Camión en vivo: simulador GPS (socket TCP) y WebSocket | ✅ · `docs/sprint2.md` |
+| 3 | Despacho: zonas con PostGIS, asignación de chofer y camión | ✅ · `docs/sprint3.md` |
+| 4 | Seguridad (JWT y roles), logs con traza y manejo de errores | ✅ · `docs/sprint4.md` |
+| 5 | Tres servicios con RabbitMQ y RPC (OpenFeign) | ✅ · `docs/sprint5.md` |
 
 ## Estructura
 
@@ -126,3 +128,15 @@ java simulador/SimuladorGps.java
 3. Pestaña **Mapa**: los camiones se mueven en vivo. Pestaña **Chofer**: comparte la ubicación del navegador.
 
 Detalles, protocolo y experimento en `docs/sprint2.md`.
+
+## Sprint 3: cómo probarlo
+
+Reinicia el backend (crea zonas y flota). Flujo: **Cliente** marca ubicación y pide → **Bodega** prepara y marca listo → **Chofer** (PBA-1234) acepta y entrega. Pasos completos en `docs/sprint3.md`.
+
+## Sprint 4: cómo probarlo
+
+Doble clic en `probar.cmd` (todas las pruebas) o en `iniciar.cmd` (abrir el sistema). Detalles en `docs/sprint4.md`.
+
+## Sprint 5: cómo probarlo
+
+`iniciar.cmd` arranca los tres servicios; `probar.cmd` corre todas las pruebas. Explicación en `docs/sprint5.md`.

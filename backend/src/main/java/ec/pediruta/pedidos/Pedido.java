@@ -59,6 +59,28 @@ public class Pedido {
     @OrderBy("id")
     private List<PedidoItem> items = new ArrayList<>();
 
+    // ---- Ubicación de entrega (Sprint 3). Nulas en los pedidos del Sprint 1. ----
+    private Double lat;
+    private Double lon;
+
+    @Column(length = 40)
+    private String zona;
+
+    // ---- Asignación de chofer (copia para mostrar rápido; el detalle está en Despacho) ----
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private AsignacionEstado asignacion;
+
+    @Column(name = "placa_asignada", length = 10)
+    private String placaAsignada;
+
+    @Column(name = "chofer_asignado", length = 120)
+    private String choferAsignado;
+
+    /** Usuario que hizo el pedido (Sprint 4). Nulo en los pedidos anteriores al login. */
+    @Column(name = "creado_por", length = 40)
+    private String creadoPor;
+
     /** Evita que dos bodegueros cambien el mismo pedido al mismo tiempo. */
     @Version
     private Long version;
@@ -74,6 +96,34 @@ public class Pedido {
         items.add(item);
         total = total.add(item.subtotal());
         pesoKg = pesoKg.add(producto.getPesoKg().multiply(BigDecimal.valueOf(cantidad)));
+    }
+
+    public void registrarAutor(String usuario) {
+        this.creadoPor = usuario;
+    }
+
+    public boolean esDe(String usuario) {
+        return usuario != null && usuario.equalsIgnoreCase(creadoPor);
+    }
+
+    public void ubicar(double lat, double lon, String zona) {
+        this.lat = lat;
+        this.lon = lon;
+        this.zona = zona;
+    }
+
+    /** Devuelve true si algo cambió (para no avisar de más por WebSocket). */
+    public boolean actualizarAsignacion(AsignacionEstado estadoAsignacion, String placa, String chofer) {
+        boolean cambio = estadoAsignacion != asignacion
+                || !java.util.Objects.equals(placa, placaAsignada)
+                || !java.util.Objects.equals(chofer, choferAsignado);
+        asignacion = estadoAsignacion;
+        placaAsignada = placa;
+        choferAsignado = chofer;
+        if (cambio) {
+            actualizadoEn = OffsetDateTime.now();
+        }
+        return cambio;
     }
 
     public void cambiarEstado(EstadoPedido nuevo) {
